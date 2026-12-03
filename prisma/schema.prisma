@@ -47,7 +47,6 @@ enum PaymentMethod {
 enum OrderStatus {
   PENDING
   CONFIRMED
-  BAKING
   OUT_FOR_DELIVERY
   COMPLETED
   CANCELLED
