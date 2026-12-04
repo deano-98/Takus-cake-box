@@ -28,18 +28,18 @@ Open `http://localhost:3000`. The app's core catalogue is in `lib/products.ts`; 
 
 ## Environment variables
 
-| Variable | Purpose |
-|---|---|
-| `DATABASE_URL` | PostgreSQL connection string used by Prisma |
-| `ADMIN_EMAIL` | Administrator login email |
-| `ADMIN_PASSWORD_HASH` | bcrypt hash of the administrator password; never plain text |
-| `AUTH_SECRET` | Random secret used to sign the 12-hour admin session cookie |
+| Variable                     | Purpose                                                                    |
+| ---------------------------- | -------------------------------------------------------------------------- |
+| `DATABASE_URL`               | PostgreSQL connection string used by Prisma                                |
+| `ADMIN_EMAIL`                | Administrator login email                                                  |
+| `ADMIN_PASSWORD_HASH`        | bcrypt hash of the administrator password; never plain text                |
+| `AUTH_SECRET`                | Random secret used to sign the 12-hour admin session cookie                |
 | `NEXT_PUBLIC_WHATSAPP_PHONE` | Business WhatsApp number in international digits only, e.g. `2637XXXXXXXX` |
-| `RESEND_API_KEY` | Optional Resend API key for confirmation emails |
-| `ORDER_FROM_EMAIL` | Verified sender identity for Resend |
-| `NEXT_PUBLIC_BUSINESS_NAME` | Public business name setting |
-| `NEXT_PUBLIC_CURRENCY` | Currency label (catalogue currently uses USD formatting) |
-| `NEXT_PUBLIC_SITE_URL` | Canonical site URL for metadata and sitemap |
+| `RESEND_API_KEY`             | Optional Resend API key for confirmation emails                            |
+| `ORDER_FROM_EMAIL`           | Verified sender identity for Resend                                        |
+| `NEXT_PUBLIC_BUSINESS_NAME`  | Public business name setting                                               |
+| `NEXT_PUBLIC_CURRENCY`       | Currency label (catalogue currently uses USD formatting)                   |
+| `NEXT_PUBLIC_SITE_URL`       | Canonical site URL for metadata and sitemap                                |
 
 Do not commit `.env`, credentials, password hashes or production secrets. `.gitignore` excludes local environment files.
 

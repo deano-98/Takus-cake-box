@@ -1,4 +1,3 @@
-
 const { loadEnvConfig } = require("@next/env");
 const bcrypt = require("bcryptjs");
 
@@ -13,24 +12,18 @@ async function main() {
     output: process.stdout,
   });
 
-  const email = await rl.question(
-    "Enter the admin email you use to log in: "
-  );
+  const email = await rl.question("Enter the admin email you use to log in: ");
 
-  const password = await rl.question(
-    "Enter your admin password: "
-  );
+  const password = await rl.question("Enter your admin password: ");
 
   const configuredEmail = process.env.ADMIN_EMAIL || "";
   const hash = process.env.ADMIN_PASSWORD_HASH || "";
   const secret = process.env.AUTH_SECRET || "";
 
   const emailMatches =
-    email.trim().toLowerCase() ===
-    configuredEmail.trim().toLowerCase();
+    email.trim().toLowerCase() === configuredEmail.trim().toLowerCase();
 
-  const validHash =
-    /^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$/.test(hash);
+  const validHash = /^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$/.test(hash);
 
   let passwordMatches = false;
 
