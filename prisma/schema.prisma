@@ -4,7 +4,8 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  url      = env("DATABASE_URL")
+  url       = env("DATABASE_URL")
+  directUrl = env("DATABASE_URL_UNPOOLED")
 }
 
 model Order {
@@ -47,6 +48,7 @@ enum PaymentMethod {
 enum OrderStatus {
   PENDING
   CONFIRMED
+  BAKING
   OUT_FOR_DELIVERY
   COMPLETED
   CANCELLED
