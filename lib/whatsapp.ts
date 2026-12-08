@@ -26,7 +26,6 @@ export function createOrderStatusMessage(order: OrderStatusMessageInput) {
   const templates: Record<OrderStatus, string> = {
     PENDING: `Hello ${customerName}!\n\nWe've received your cake order #${orderNumber} for delivery on ${deliveryDate}.\n\nYour order is currently pending confirmation. We'll keep you updated shortly.\n\nThank you for choosing Cake Box!`,
     CONFIRMED: `Hello ${customerName}!\n\nGreat news! Your cake order #${orderNumber} has been confirmed for delivery on ${deliveryDate}.\n\nWe're looking forward to preparing your order.\n\nThank you for choosing Cake Box!`,
-    BAKING: `Hello ${customerName}!\n\nYour cake order #${orderNumber} is now being prepared for delivery on ${deliveryDate}.\n\nWe'll keep you updated as it gets closer to completion.\n\nThank you for your patience!`,
     OUT_FOR_DELIVERY: `Hello ${customerName}!\n\nYour cake order #${orderNumber} is now out for delivery on ${deliveryDate}.\n\nPlease keep your phone nearby so we can coordinate delivery.\n\nThank you for choosing Cake Box!`,
     COMPLETED: `Hello ${customerName}!\n\nYour cake order #${orderNumber}, scheduled for ${deliveryDate}, has been completed. We hope you enjoy it!\n\nThank you for choosing Cake Box!`,
     CANCELLED: `Hello ${customerName},\n\nUnfortunately, your cake order #${orderNumber} has been cancelled.\n\nPlease contact us if you have any questions or would like assistance with another order.\n\nThank you for considering Cake Box.`,

@@ -15,7 +15,6 @@ const order = {
 const expectedStatusText = {
   PENDING: "pending confirmation",
   CONFIRMED: "has been confirmed",
-  BAKING: "now being prepared",
   OUT_FOR_DELIVERY: "now out for delivery",
   COMPLETED: "has been completed",
   CANCELLED: "has been cancelled",
