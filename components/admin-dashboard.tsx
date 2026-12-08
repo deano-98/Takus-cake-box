@@ -195,7 +195,7 @@ export function AdminDashboard({
     <div className="admin-dashboard">
       <div className="admin-top">
         <div>
-          <span className="eyebrow">THE CAKE STUDIO · OPERATIONS</span>
+          <span className="eyebrow"> CAKE BOX · OPERATIONS</span>
           <h1>
             Kitchen <em>desk.</em>
           </h1>

@@ -57,7 +57,7 @@ export function Navbar() {
         <nav className="nav-shell" aria-label="Main navigation">
           <Link href="/" className="brand premium-brand">
             <span className="brand-wordmark">
-              the cake studio<span>BAKED WITH INTENTION</span>
+              Taku's Cake Box<span>BAKED WITH LOVE</span>
             </span>
           </Link>
           <div className="desktop-links">

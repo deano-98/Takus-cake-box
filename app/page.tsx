@@ -19,10 +19,10 @@ export default function HomePage() {
       <div className="hero-home-shade" />
       <div className="hero-home-top">
         <span className="hero-kicker">SMALL BATCH · MADE WITH CARE</span>
-        <span className="hero-edition">HARARE / EST. WITH LOVE</span>
+        <span className="hero-edition">HARARE / $5 Delivery</span>
       </div>
       <div className="hero-home-copy">
-        <p className="hero-overline">THE CAKE STUDIO</p>
+        <p className="hero-overline">OUR VISION</p>
         <h1>
           A little sweetness.
           <br />

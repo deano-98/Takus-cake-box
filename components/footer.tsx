@@ -4,7 +4,7 @@ export function Footer() {
     <footer className="footer">
       <div className="footer-inner">
         <Link href="/" className="footer-brand">
-          the cake studio<span>Thoughtfully baked. Beautifully shared.</span>
+          Taku's Cake Box<span>Thoughtfully baked. Beautifully shared.</span>
         </Link>
         <div>
           <span>Have a question?</span>
@@ -20,7 +20,7 @@ export function Footer() {
             <span>WhatsApp details coming soon</span>
           )}
         </div>
-        <p>© {new Date().getFullYear()} The Cake Studio. Made with care.</p>
+        <p>© {new Date().getFullYear()} Taku's Cake Box. Baked with love.</p>
       </div>
     </footer>
   );
