@@ -1,7 +1,13 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { LockKeyhole, LogOut, RefreshCw } from "lucide-react";
 import { currency, WEEKLY_CAKE_LIMIT } from "@/lib/products";
+import {
+  ORDER_STATUSES,
+  isOrderStatus,
+  type OrderStatus,
+} from "@/lib/order-status";
+import { createOrderStatusMessage, createWhatsAppUrl } from "@/lib/whatsapp";
 type Order = {
   id: string;
   orderNumber: string;
@@ -15,18 +21,10 @@ type Order = {
   subtotal: number;
   deliveryFee: number;
   total: number;
-  status: string;
+  status: OrderStatus;
   createdAt: string;
   items: { cakeName: string; quantity: number; lineTotal: number }[];
 };
-const statuses = [
-  "PENDING",
-  "CONFIRMED",
-  "BAKING",
-  "OUT_FOR_DELIVERY",
-  "COMPLETED",
-  "CANCELLED",
-];
 export function AdminDashboard({
   initialOrders,
   capacity = [],
@@ -39,6 +37,13 @@ export function AdminDashboard({
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [savingOrderIds, setSavingOrderIds] = useState<Set<string>>(
+    () => new Set(),
+  );
+  const [statusNotices, setStatusNotices] = useState<
+    Record<string, { kind: "success" | "error"; message: string }>
+  >({});
+  const inFlightStatusUpdates = useRef(new Set<string>());
   const loggedIn = Boolean(initialOrders);
   async function login(event: React.FormEvent) {
     event.preventDefault();
@@ -57,20 +62,87 @@ export function AdminDashboard({
     }
     window.location.reload();
   }
-  async function updateStatus(id: string, status: string) {
-    const response = await fetch("/api/admin/status", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id, status }),
+  async function updateStatus(id: string, status: OrderStatus) {
+    if (inFlightStatusUpdates.current.has(id)) return;
+    const previousOrder = orders.find((order) => order.id === id);
+    if (!previousOrder || previousOrder.status === status) return;
+
+    inFlightStatusUpdates.current.add(id);
+    setSavingOrderIds((current) => new Set(current).add(id));
+    setStatusNotices((current) => {
+      const next = { ...current };
+      delete next[id];
+      return next;
     });
-    if (!response.ok) {
-      setError("Could not update this order.");
-      return;
-    }
     setOrders((current) =>
       current.map((order) => (order.id === id ? { ...order, status } : order)),
     );
-    window.location.reload();
+
+    try {
+      const response = await fetch("/api/admin/status", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, status }),
+      });
+      const data = (await response.json().catch(() => null)) as {
+        id?: unknown;
+        status?: unknown;
+        error?: unknown;
+      } | null;
+      if (!response.ok)
+        throw new Error(
+          typeof data?.error === "string"
+            ? data.error
+            : "Could not update order status. Please try again.",
+        );
+      if (!data || data.id !== id || !isOrderStatus(data.status))
+        throw new Error("The server returned an invalid status update.");
+      const updatedStatus = data.status;
+
+      setOrders((current) =>
+        current.map((order) =>
+          order.id === id ? { ...order, status: updatedStatus } : order,
+        ),
+      );
+      setStatusNotices((current) => ({
+        ...current,
+        [id]: { kind: "success", message: "Status saved." },
+      }));
+    } catch (caught) {
+      setOrders((current) =>
+        current.map((order) =>
+          order.id === id ? { ...order, status: previousOrder.status } : order,
+        ),
+      );
+      setStatusNotices((current) => ({
+        ...current,
+        [id]: {
+          kind: "error",
+          message:
+            caught instanceof Error
+              ? caught.message
+              : "Could not update order status. Please try again.",
+        },
+      }));
+    } finally {
+      inFlightStatusUpdates.current.delete(id);
+      setSavingOrderIds((current) => {
+        const next = new Set(current);
+        next.delete(id);
+        return next;
+      });
+    }
+  }
+
+  function reportMissingCustomerPhone(order: Order) {
+    setStatusNotices((current) => ({
+      ...current,
+      [order.id]: {
+        kind: "error",
+        message:
+          "This order has no valid phone number. Update the customer's number before opening WhatsApp.",
+      },
+    }));
   }
   async function logout() {
     await fetch("/api/admin/logout", { method: "POST" });
@@ -197,71 +269,119 @@ export function AdminDashboard({
         </p>
       ) : (
         <div className="admin-orders">
-          {orders.map((order) => (
-            <article className="admin-order" key={order.id}>
-              <div className="admin-order-head">
-                <div>
-                  <span className="order-ref">{order.orderNumber}</span>
-                  <h3>{order.customerName}</h3>
-                  <span className="muted">
-                    {new Date(order.createdAt).toLocaleString()}
-                  </span>
+          {orders.map((order) => {
+            const isSaving = savingOrderIds.has(order.id);
+            const notice = statusNotices[order.id];
+            const whatsappUrl = createWhatsAppUrl(
+              order.phone,
+              createOrderStatusMessage(order),
+            );
+            return (
+              <article className="admin-order" key={order.id}>
+                <div className="admin-order-head">
+                  <div>
+                    <span className="order-ref">{order.orderNumber}</span>
+                    <h3>{order.customerName}</h3>
+                    <span className="muted">
+                      {new Date(order.createdAt).toLocaleString()}
+                    </span>
+                  </div>
+                  <strong>{currency(order.total)}</strong>
                 </div>
-                <strong>{currency(order.total)}</strong>
-              </div>
-              <div className="admin-order-grid">
-                <div>
-                  <span>DELIVERY</span>
-                  <strong>{order.deliveryDate}</strong>
-                  <p>{order.deliveryAddress}</p>
+                <div className="admin-order-grid">
+                  <div>
+                    <span>DELIVERY</span>
+                    <strong>{order.deliveryDate}</strong>
+                    <p>{order.deliveryAddress}</p>
+                  </div>
+                  <div>
+                    <span>CONTACT</span>
+                    <strong>{order.phone}</strong>
+                    <p>{order.email}</p>
+                  </div>
+                  <div>
+                    <span>PAYMENT</span>
+                    <strong>{order.paymentMethod}</strong>
+                    <p>
+                      {order.items.reduce((n, item) => n + item.quantity, 0)}{" "}
+                      cakes total
+                    </p>
+                  </div>
                 </div>
-                <div>
-                  <span>CONTACT</span>
-                  <strong>{order.phone}</strong>
-                  <p>{order.email}</p>
+                <ul className="admin-item-list">
+                  {order.items.map((item, i) => (
+                    <li key={i}>
+                      {item.quantity} × {item.cakeName}{" "}
+                      <span>{currency(item.lineTotal)}</span>
+                    </li>
+                  ))}
+                </ul>
+                {order.notes && (
+                  <p className="admin-note">Note: {order.notes}</p>
+                )}
+                <div className="admin-order-bottom">
+                  {isSaving ? (
+                    <button
+                      type="button"
+                      className="admin-message-action"
+                      disabled
+                    >
+                      Wait for status save…
+                    </button>
+                  ) : whatsappUrl ? (
+                    <a
+                      className="admin-message-action"
+                      href={whatsappUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      Message customer ↗
+                    </a>
+                  ) : (
+                    <button
+                      type="button"
+                      className="admin-message-action"
+                      onClick={() => reportMissingCustomerPhone(order)}
+                    >
+                      Message customer ↗
+                    </button>
+                  )}
+                  <label>
+                    Status{" "}
+                    <select
+                      aria-label={`Status for order ${order.orderNumber}`}
+                      value={order.status}
+                      disabled={isSaving}
+                      onChange={(e) => {
+                        if (isOrderStatus(e.target.value))
+                          void updateStatus(order.id, e.target.value);
+                      }}
+                    >
+                      {ORDER_STATUSES.map((status) => (
+                        <option key={status} value={status}>
+                          {status.replaceAll("_", " ")}
+                        </option>
+                      ))}
+                    </select>
+                    {isSaving && (
+                      <span className="admin-status-saving" aria-live="polite">
+                        Saving…
+                      </span>
+                    )}
+                  </label>
                 </div>
-                <div>
-                  <span>PAYMENT</span>
-                  <strong>{order.paymentMethod}</strong>
-                  <p>
-                    {order.items.reduce((n, item) => n + item.quantity, 0)}{" "}
-                    cakes total
-                  </p>
-                </div>
-              </div>
-              <ul className="admin-item-list">
-                {order.items.map((item, i) => (
-                  <li key={i}>
-                    {item.quantity} × {item.cakeName}{" "}
-                    <span>{currency(item.lineTotal)}</span>
-                  </li>
-                ))}
-              </ul>
-              {order.notes && <p className="admin-note">Note: {order.notes}</p>}
-              <div className="admin-order-bottom">
-                <a
-                  href={`https://wa.me/${order.phone.replace(/\D/g, "")}`}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  Message customer ↗
-                </a>
-                <label>
-                  Status{" "}
-                  <select
-                    value={order.status}
-                    onChange={(e) => updateStatus(order.id, e.target.value)}
+                {notice && (
+                  <p
+                    className={`admin-status-feedback ${notice.kind}`}
+                    role={notice.kind === "error" ? "alert" : "status"}
+                    aria-live="polite"
                   >
-                    {statuses.map((status) => (
-                      <option key={status} value={status}>
-                        {status.replaceAll("_", " ")}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              </div>
-            </article>
-          ))}
+                    {notice.message}
+                  </p>
+                )}
+              </article>
+            );
+          })}
         </div>
       )}
     </div>

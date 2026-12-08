@@ -4,16 +4,10 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { ADMIN_COOKIE, verifyAdminToken } from "@/lib/admin";
 import { WEEKLY_CAKE_LIMIT } from "@/lib/products";
+import { ORDER_STATUSES } from "@/lib/order-status";
 const updateSchema = z.object({
   id: z.string().min(1),
-  status: z.enum([
-    "PENDING",
-    "CONFIRMED",
-    "BAKING",
-    "OUT_FOR_DELIVERY",
-    "COMPLETED",
-    "CANCELLED",
-  ]),
+  status: z.enum(ORDER_STATUSES),
 });
 export async function PATCH(request: NextRequest) {
   if (!verifyAdminToken(request.cookies.get(ADMIN_COOKIE)?.value))
@@ -70,6 +64,11 @@ export async function PATCH(request: NextRequest) {
   } catch (error) {
     if (
       error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2025"
+    )
+      return NextResponse.json({ error: "Order not found." }, { status: 404 });
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
       error.code === "P2034"
     )
       return NextResponse.json(
@@ -79,17 +78,28 @@ export async function PATCH(request: NextRequest) {
         },
         { status: 409 },
       );
-    const message =
-      error instanceof Error ? error.message : "Could not update the order.";
+    const message = error instanceof Error ? error.message : "";
+    if (message === "Order not found.")
+      return NextResponse.json({ error: message }, { status: 404 });
+    if (message.includes("cannot be reactivated"))
+      return NextResponse.json({ error: message }, { status: 409 });
+
+    const diagnostic = error instanceof Error ? error.message : String(error);
+    console.error("Admin order status update failed", {
+      orderId: parsed.data.id,
+      errorName: error instanceof Error ? error.name : "UnknownError",
+      diagnostic: diagnostic.replace(
+        /postgres(?:ql)?:\/\/[^\s]+/gi,
+        "[database URL redacted]",
+      ),
+      prismaCode:
+        error instanceof Prisma.PrismaClientKnownRequestError
+          ? error.code
+          : undefined,
+    });
     return NextResponse.json(
-      { error: message },
-      {
-        status: message.includes("only")
-          ? 409
-          : message === "Order not found."
-            ? 404
-            : 500,
-      },
+      { error: "Could not update order status. Please try again." },
+      { status: 500 },
     );
   }
 }
