@@ -1,5 +1,5 @@
 "use client";
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowUpRight, Minus, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
 import {
@@ -9,6 +9,13 @@ import {
   WEEKLY_CAKE_LIMIT,
 } from "@/lib/products";
 import { useCart } from "@/components/store";
+import { useAnalyticsConsent } from "@/components/analytics/analytics-context";
+import {
+  trackAnalyticsEvent,
+  trackContentClick,
+  trackWhatsAppClick,
+  toAnalyticsItem,
+} from "@/lib/analytics";
 
 type Availability = { date: string; remaining: number };
 function nextFriday() {
@@ -18,7 +25,10 @@ function nextFriday() {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
 export function OrderForm() {
-  const { items, setQuantity, remove, clear } = useCart();
+  const { items, setQuantity, remove, clear, ready } = useCart();
+  const analyticsConsent = useAnalyticsConsent();
+  const cartViewTracked = useRef(false);
+  const checkoutTracked = useRef(false);
   const [form, setForm] = useState({
     customerName: "",
     phone: "",
@@ -46,6 +56,35 @@ export function OrderForm() {
     (sum, item) => sum + item.quantity * item.cake.price,
     0,
   );
+  const analyticsItems = selected.map((item) =>
+    toAnalyticsItem(item.cake, item.quantity),
+  );
+  const orderValue = subtotal + (count > 0 ? DELIVERY_FEE : 0);
+
+  useEffect(() => {
+    if (!ready || !analyticsConsent || cartViewTracked.current) return;
+    cartViewTracked.current = true;
+    trackAnalyticsEvent({
+      name: "view_cart",
+      params: {
+        currency: "USD",
+        value: orderValue,
+        items: analyticsItems,
+      },
+    });
+    if (count > 0 && !checkoutTracked.current) {
+      checkoutTracked.current = true;
+      trackAnalyticsEvent({
+        name: "begin_checkout",
+        params: {
+          currency: "USD",
+          value: orderValue,
+          items: analyticsItems,
+        },
+      });
+    }
+  }, [analyticsConsent, analyticsItems, count, orderValue, ready]);
+
   const update = (key: keyof typeof form, value: string) =>
     setForm((current) => ({ ...current, [key]: value }));
   async function checkAvailability(date: string) {
@@ -63,6 +102,7 @@ export function OrderForm() {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
+    trackContentClick("submit_order", "order_summary");
     setBusy(true);
     try {
       const response = await fetch("/api/orders", {
@@ -81,6 +121,14 @@ export function OrderForm() {
         throw new Error(
           data.error || "We couldn't submit your order. Please try again.",
         );
+      trackAnalyticsEvent({
+        name: "generate_lead",
+        params: {
+          currency: "USD",
+          value: orderValue,
+          items: analyticsItems,
+        },
+      });
       setSuccess({
         orderNumber: data.orderNumber,
         whatsappUrl: data.whatsappUrl,
@@ -111,7 +159,10 @@ export function OrderForm() {
             className="button button-dark"
             href={success.whatsappUrl}
             target="_blank"
-            rel="noreferrer"
+            rel="noopener noreferrer"
+            onClick={() =>
+              trackWhatsAppClick("order_confirmation_whatsapp", "order_success")
+            }
           >
             Continue to WhatsApp <ArrowUpRight size={17} />
           </a>
@@ -157,9 +208,17 @@ export function OrderForm() {
                       <button
                         type="button"
                         aria-label="Decrease quantity"
-                        onClick={() =>
-                          setQuantity(item.cakeId, item.quantity - 1)
-                        }
+                        onClick={() => {
+                          trackAnalyticsEvent({
+                            name: "remove_from_cart",
+                            params: {
+                              currency: "USD",
+                              value: item.cake.price,
+                              items: [toAnalyticsItem(item.cake)],
+                            },
+                          });
+                          setQuantity(item.cakeId, item.quantity - 1);
+                        }}
                       >
                         <Minus size={13} />
                       </button>
@@ -182,7 +241,17 @@ export function OrderForm() {
                   <button
                     type="button"
                     className="remove-item"
-                    onClick={() => remove(item.cakeId)}
+                    onClick={() => {
+                      trackAnalyticsEvent({
+                        name: "remove_from_cart",
+                        params: {
+                          currency: "USD",
+                          value: item.cake.price * item.quantity,
+                          items: [toAnalyticsItem(item.cake, item.quantity)],
+                        },
+                      });
+                      remove(item.cakeId);
+                    }}
                     aria-label={`Remove ${item.cake.name}`}
                   >
                     <Trash2 size={16} />

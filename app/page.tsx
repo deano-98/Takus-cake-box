@@ -1,7 +1,7 @@
-import Link from "next/link";
 import Image from "next/image";
 import { ArrowDownRight, ArrowUpRight } from "lucide-react";
 import { cakes } from "@/lib/products";
+import { TrackedLink } from "@/components/analytics/tracked-link";
 
 export default function HomePage() {
   const hero = cakes[0];
@@ -36,9 +36,14 @@ export default function HomePage() {
         <span className="hero-bottom-caption">
           FRESHLY MADE · FRIDAY DELIVERY
         </span>
-        <Link href="/menu" className="hero-order-link">
+        <TrackedLink
+          href="/menu"
+          className="hero-order-link"
+          elementName="order_now"
+          elementLocation="home_hero"
+        >
           Order now <ArrowUpRight size={18} />
-        </Link>
+        </TrackedLink>
         <span className="hero-scroll-note">
           <ArrowDownRight size={15} /> FIVE SIGNATURE FLAVOURS
         </span>

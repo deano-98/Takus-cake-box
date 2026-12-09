@@ -5,6 +5,7 @@ type CartItem = { cakeId: string; quantity: number };
 type CartContextValue = {
   items: CartItem[];
   count: number;
+  ready: boolean;
   add: (id: string) => void;
   setQuantity: (id: string, quantity: number) => void;
   remove: (id: string) => void;
@@ -30,6 +31,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     () => ({
       items,
       count: items.reduce((sum, item) => sum + item.quantity, 0),
+      ready,
       add: (id) =>
         setItems((current) => {
           const total = current.reduce((sum, item) => sum + item.quantity, 0);
@@ -65,7 +67,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         setItems((current) => current.filter((item) => item.cakeId !== id)),
       clear: () => setItems([]),
     }),
-    [items],
+    [items, ready],
   );
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
 }

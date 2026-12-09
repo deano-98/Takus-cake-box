@@ -1,20 +1,49 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight, Minus, Plus, ShoppingBag, Check } from "lucide-react";
 import type { Cake } from "@/lib/products";
 import { currency, WEEKLY_CAKE_LIMIT } from "@/lib/products";
 import { useCart } from "@/components/store";
+import {
+  trackAnalyticsEvent,
+  trackContentClick,
+  toAnalyticsItem,
+} from "@/lib/analytics";
+import { useAnalyticsConsent } from "@/components/analytics/analytics-context";
 export function CakeDetail({ cake }: { cake: Cake }) {
   const [quantity, setQuantity] = useState(1);
   const [added, setAdded] = useState(false);
   const { add, count } = useCart();
+  const consent = useAnalyticsConsent();
+  const viewTracked = useRef(false);
   const remaining = Math.max(0, WEEKLY_CAKE_LIMIT - count);
   const selectedQuantity = Math.min(quantity, remaining);
+
+  useEffect(() => {
+    if (!consent || viewTracked.current) return;
+    viewTracked.current = true;
+    trackAnalyticsEvent({
+      name: "view_item",
+      params: {
+        currency: "USD",
+        value: cake.price,
+        items: [toAnalyticsItem(cake)],
+      },
+    });
+  }, [cake, consent]);
 
   function addToBasket() {
     if (remaining === 0) return;
     for (let i = 0; i < selectedQuantity; i++) add(cake.id);
+    trackAnalyticsEvent({
+      name: "add_to_cart",
+      params: {
+        currency: "USD",
+        value: cake.price * selectedQuantity,
+        items: [toAnalyticsItem(cake, selectedQuantity)],
+      },
+    });
     setAdded(true);
     window.setTimeout(() => setAdded(false), 1600);
   }
@@ -85,7 +114,11 @@ export function CakeDetail({ cake }: { cake: Cake }) {
           your order request.
         </p>
       </div>
-      <Link href="/order" className="detail-basket-link">
+      <Link
+        href="/order"
+        className="detail-basket-link"
+        onClick={() => trackContentClick("view_basket", "cake_detail")}
+      >
         View your basket <ArrowUpRight size={15} />
       </Link>
     </section>

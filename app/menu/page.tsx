@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { CakeCard } from "@/components/cake-card";
+import { CakeListTracker } from "@/components/analytics/tracking";
 import { cakes } from "@/lib/products";
 export const metadata: Metadata = {
   title: "The Cake Menu",
@@ -23,6 +24,7 @@ export default function MenuPage() {
           <span>FRIDAY DELIVERY · $5 FLAT FEE</span>
         </div>
       </header>
+      <CakeListTracker cakes={cakes} />
       <section className="menu-grid" aria-label="Available cakes">
         {cakes.map((cake, index) => (
           <CakeCard key={cake.id} cake={cake} index={index} />
